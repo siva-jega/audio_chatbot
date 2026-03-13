@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Audio ChatBot</title>
+    <link rel="stylesheet" href="web/styles.css">
+</head>
+<body>
+    <div class="chat-container">
+        <header class="app-header">
+            <h1>Audio Chatbot</h1>
+            <p class="app-subtitle">Record audio or type a prompt to talk to Whisper and TinyLlama.</p>
+        </header>
+        <div id="chatArea" class="chat-area">
+          <div class="empty-state">Your conversation will appear here.</div>
+        </div>
+        <div id="loader"></div>
+        <p id="statusText" class="status-text">Ready.</p>
+        <div class="input-area">
+          <button id="recordButton" class="record-btn">🎤 Record</button>
+           <textarea id="textArea" placeholder="Type your message here..." class="chat-input"></textarea>
+          <button id="sendButton" class="send-btn">Send</button>
+        </div>
+      </div>
+    <script src="web/script.js"></script>
+</body>
+</html>

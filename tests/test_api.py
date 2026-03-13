@@ -1,0 +1,80 @@
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from api.config import Config
+from api.main import create_app
+import api.main as main_module
+
+
+class FakeModel:
+    def transcribe(self, wav_file_path: str) -> str:
+        return f"transcribed:{Path(wav_file_path).suffix}"
+
+    def chat(self, query: str) -> str:
+        return f"Echo: {query}"
+
+
+def build_client() -> TestClient:
+    app = create_app(Config(preload_models=False), model_service=FakeModel())
+    return TestClient(app)
+
+
+def test_health_endpoint_reports_loaded_model() -> None:
+    with build_client() as client:
+        response = client.get("/health")
+
+    assert response.status_code == 200
+    assert response.json() == {"result": True, "models_loaded": True}
+
+
+def test_chat_returns_clean_reply() -> None:
+    with build_client() as client:
+        response = client.post("/chat", json={"query": "hello"})
+
+    assert response.status_code == 200
+    assert response.json() == {"success": True, "reply": "Echo: hello"}
+
+
+def test_chat_rejects_empty_query() -> None:
+    with build_client() as client:
+        response = client.post("/chat", json={"query": ""})
+
+    assert response.status_code == 422
+
+
+def test_audio_text_rejects_empty_upload() -> None:
+    with build_client() as client:
+        response = client.post(
+            "/audio-text",
+            files={"file": ("empty.webm", b"", "audio/webm")},
+        )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Uploaded file is empty."
+
+
+def test_audio_text_rejects_unsupported_type() -> None:
+    with build_client() as client:
+        response = client.post(
+            "/audio-text",
+            files={"file": ("notes.txt", b"hello", "text/plain")},
+        )
+
+    assert response.status_code == 415
+
+
+def test_audio_text_returns_transcript(monkeypatch) -> None:
+    def fake_convert_to_wav(input_path: str, output_path: str) -> None:
+        Path(output_path).write_bytes(Path(input_path).read_bytes())
+
+    monkeypatch.setattr(main_module, "_convert_to_wav", fake_convert_to_wav)
+
+    with build_client() as client:
+        response = client.post(
+            "/audio-text",
+            files={"file": ("recording.webm", b"audio-bytes", "audio/webm")},
+        )
+
+    assert response.status_code == 200
+    assert response.json() == {"success": True, "transcript": "transcribed:.wav"}

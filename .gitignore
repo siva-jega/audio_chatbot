@@ -1,0 +1,7 @@
+api/__pycache__
+api/test.mp3
+.venv
+rough.ipynb
+.env
+.pytest_cache
+tests/__pycache__

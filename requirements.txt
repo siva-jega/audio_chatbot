@@ -1,0 +1,11 @@
+fastapi
+uvicorn[standard]
+torch
+transformers
+whisper
+ffmpeg-python
+accelerate
+huggingface-hub
+python-multipart
+pytest
+httpx

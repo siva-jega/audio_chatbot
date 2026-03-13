@@ -1,0 +1,12 @@
+.git
+.gitignore
+.venv
+.pytest_cache
+tests
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+rough.ipynb
+.env
+api/test.mp3
