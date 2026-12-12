@@ -1,5 +1,4 @@
 import logging
-import os
 import tempfile
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -68,7 +67,7 @@ def _validate_audio_upload(file: UploadFile, payload: bytes, max_upload_size_mb:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded file is empty.")
     if len(payload) > max_upload_size_bytes:
         raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            status_code=413,
             detail=f"Audio file exceeds the {max_upload_size_mb} MB upload limit.",
         )
     suffix = Path(file.filename or "recording.webm").suffix.lower() or ".webm"
@@ -159,18 +158,18 @@ def create_app(config: Config | None = None, model_service: ModelService | None 
 
     @app.post("/audio-text", response_model=AudioTextResponse)
     async def audio_to_text(request: Request, file: UploadFile = File(...)) -> AudioTextResponse:
-        payload = await file.read()
+        limit = request.app.state.config.max_upload_size_mb * 1024 * 1024
+        payload = await file.read(limit + 1)
         suffix = _validate_audio_upload(file, payload, request.app.state.config.max_upload_size_mb)
-        temp_input_path = ""
-        wav_file_path = ""
         try:
-            with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as temp_file:
-                temp_file.write(payload)
-                temp_input_path = temp_file.name
-            wav_file_path = str(Path(temp_input_path).with_suffix(".wav"))
-            _convert_to_wav(temp_input_path, wav_file_path)
-            transcript = _get_model_service(request).transcribe(wav_file_path)
-            return AudioTextResponse(success=True, transcript=transcript)
+            with tempfile.TemporaryDirectory() as folder:
+                # ffmpeg cannot use the same path for input and output, even for WAV uploads.
+                source = Path(folder) / f"upload{suffix}"
+                target = Path(folder) / "normalized.wav"
+                source.write_bytes(payload)
+                _convert_to_wav(str(source), str(target))
+                transcript = _get_model_service(request).transcribe(str(target))
+                return AudioTextResponse(success=True, transcript=transcript)
         except HTTPException:
             raise
         except Exception as exc:
@@ -179,10 +178,6 @@ def create_app(config: Config | None = None, model_service: ModelService | None 
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="Audio transcription failed.",
             ) from exc
-        finally:
-            for file_path in (temp_input_path, wav_file_path):
-                if file_path and os.path.exists(file_path):
-                    os.remove(file_path)
 
     @app.post("/chat", response_model=ChatResponse)
     async def chat(request: Request, payload: ChatRequest) -> ChatResponse:

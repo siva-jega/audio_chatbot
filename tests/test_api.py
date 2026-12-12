@@ -96,3 +96,19 @@ def test_audio_text_rejects_oversized_upload() -> None:
         )
 
     assert response.status_code == 413
+
+
+def test_wav_upload_uses_distinct_files_and_cleans_up(monkeypatch) -> None:
+    paths = []
+
+    def convert(source: str, target: str) -> None:
+        paths.extend([Path(source), Path(target)])
+        assert source != target
+        assert Path(source).read_bytes() == b"wav"
+        Path(target).write_bytes(b"normalized")
+
+    monkeypatch.setattr(main_module, "_convert_to_wav", convert)
+    with build_client() as client:
+        response = client.post("/audio-text", files={"file": ("voice.wav", b"wav", "audio/wav")})
+    assert response.status_code == 200
+    assert len(paths) == 2 and all(not p.exists() for p in paths)
