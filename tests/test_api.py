@@ -2,9 +2,9 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+import api.main as main_module
 from api.config import Config
 from api.main import create_app
-import api.main as main_module
 
 
 class FakeModel:
@@ -78,3 +78,21 @@ def test_audio_text_returns_transcript(monkeypatch) -> None:
 
     assert response.status_code == 200
     assert response.json() == {"success": True, "transcript": "transcribed:.wav"}
+
+def test_root_serves_web_ui() -> None:
+    with build_client() as client:
+        response = client.get("/")
+
+    assert response.status_code == 200
+    assert "<html" in response.text.lower()
+
+
+def test_audio_text_rejects_oversized_upload() -> None:
+    app = create_app(Config(preload_models=False, max_upload_size_mb=1), model_service=FakeModel())
+    with TestClient(app) as client:
+        response = client.post(
+            "/audio-text",
+            files={"file": ("big.webm", b"0" * (1024 * 1024 + 1), "audio/webm")},
+        )
+
+    assert response.status_code == 413
