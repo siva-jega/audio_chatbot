@@ -1,11 +1,9 @@
-fastapi
-uvicorn[standard]
-torch
-transformers
-whisper
-ffmpeg-python
-accelerate
-huggingface-hub
-python-multipart
-pytest
-httpx
+# Runtime dependencies (includes the Whisper + TinyLlama model stack)
+fastapi>=0.110
+uvicorn[standard]>=0.29
+python-multipart>=0.0.9
+ffmpeg-python>=0.2
+torch>=2.2
+transformers>=4.40
+accelerate>=0.30
+huggingface-hub>=0.23
